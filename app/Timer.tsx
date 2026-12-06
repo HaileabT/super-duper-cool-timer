@@ -12,7 +12,7 @@ import {
 import { play, setMuted, unlockAudio } from "./chime";
 import Collapse from "./Collapse";
 import { useConfirm } from "./Confirm";
-import { Expand, Pause, Play, Shrink, VolumeOff, VolumeOn } from "./Icons";
+import { Expand, Pause, Play, Shrink, Stop, Trash, VolumeOff, VolumeOn } from "./Icons";
 
 type T = {
   id: number;
@@ -86,6 +86,7 @@ export default function Timer({
   const [muted, setMutedState] = useState(false);
   const [nudge, setNudge] = useState(false); // "still paused" reminder banner
   const alertedFor = useRef<number | null>(null); // goal_sec we've already alerted for
+  const stoppedByUs = useRef(false); // Stop/Discard paused the clock; going back resumes it
   const nudgedAt = useRef<string | null>(null); // "<paused_at>:<n>" of the last pause reminder
   const [pending, start] = useTransition();
   const [ask, confirmDialog] = useConfirm();
@@ -147,6 +148,7 @@ export default function Timer({
   // a finished/discarded session resets the stop form
   useEffect(() => {
     if (!active) {
+      stoppedByUs.current = false;
       setStopping(false);
       setProgress("");
       setNote("");
@@ -176,7 +178,8 @@ export default function Timer({
 
   // paused for a while -> remind (sound + banner + notification), then again every interval
   useEffect(() => {
-    if (!active?.paused_at) {
+    // (a pause made by Stop is not an idle pause: no reminder while the save form is open)
+    if (!active?.paused_at || stopping) {
       nudgedAt.current = null;
       setNudge(false);
       return;
@@ -195,7 +198,7 @@ export default function Timer({
         });
       }
     }
-  }, [active?.paused_at, nudgeN, activeTask?.name]);
+  }, [active?.paused_at, nudgeN, stopping, activeTask?.name]);
 
   useEffect(() => {
     if (!ringing) return;
@@ -268,9 +271,41 @@ export default function Timer({
   // otherwise take minutes to arrive and the dial would look dead
   const lit = Math.min(1, Math.max(1, Math.ceil(frac * LAMPS)) / LAMPS);
 
+  // Stop and Discard halt the clock straight away; backing out gives the time back.
+  // (If it was already paused, it stays paused.)
+  const stopSession = () => {
+    setRinging(false);
+    setNudge(false);
+    setStopping(true);
+    if (!paused) {
+      stoppedByUs.current = true;
+      start(() => pauseTimer());
+    }
+  };
+  const keepGoing = () => {
+    setStopping(false);
+    if (stoppedByUs.current) {
+      stoppedByUs.current = false;
+      start(() => resumeTimer());
+    }
+  };
+  const discard = async () => {
+    const pausedHere = !paused;
+    setRinging(false);
+    if (pausedHere) await pauseTimer();
+    const ok = await ask({
+      title: "Discard this session?",
+      body: `${clock(elapsed)} on ${activeTask?.name ?? "this task"} won't be saved.`,
+      confirm: "Discard",
+      cancel: "Keep going",
+    });
+    if (ok) start(() => discardTimer());
+    else if (pausedHere) start(() => resumeTimer());
+  };
+
   return (
     <div
-      className={`home mode-${mode}${reached ? " reached" : ""}${ringing ? " ringing" : ""}${paused ? " paused" : ""}`}
+      className={`home mode-${mode}${reached ? " reached" : ""}${ringing ? " ringing" : ""}${paused && !stopping ? " paused" : ""}`}
       style={accent(sel?.color ?? "#9aa7b5")}
       inert={!!covered}
     >
@@ -409,7 +444,9 @@ export default function Timer({
                 ? goalMin
                   ? `${goalMin} min goal · ready`
                   : "no goal · open-ended"
-                : paused
+                : stopping
+                  ? "stopped"
+                  : paused
                   ? `paused · ${clock(pausedFor)}`
                   : reached
                     ? `goal hit · +${clock(elapsed - goalSec! * 1000)} over`
@@ -484,13 +521,17 @@ export default function Timer({
                   <span>min</span>
                 </label>
               </div>
-              <button
-                className="btn big"
-                disabled={pending || taskId === null}
-                onClick={begin}
-              >
-                <Play size={16} /> Start{goalMin ? ` · ${goalMin} min` : ""}
-              </button>
+              <div className="transport">
+                <button
+                  className="tbtn primary"
+                  disabled={pending || taskId === null}
+                  onClick={begin}
+                  title={goalMin ? `Start · ${goalMin} min goal` : "Start"}
+                  aria-label="Start timer"
+                >
+                  <Play size={28} />
+                </button>
+              </div>
             </>
           )}
 
@@ -546,49 +587,37 @@ export default function Timer({
                   ))
                 )}
               </div>
-              <div className="fs-actions">
+              <div className="transport">
                 <button
-                  className="btn big pause"
+                  className={`tbtn${paused ? " primary" : ""}`}
                   disabled={pending}
                   onClick={() => {
                     setRinging(false);
                     start(() => (paused ? resumeTimer() : pauseTimer()));
                   }}
+                  title={paused ? "Resume" : "Pause"}
+                  aria-label={paused ? "Resume timer" : "Pause timer"}
                 >
-                  {paused ? (
-                    <>
-                      <Play size={16} /> Resume
-                    </>
-                  ) : (
-                    <>
-                      <Pause size={16} /> Pause
-                    </>
-                  )}
+                  {paused ? <Play size={28} /> : <Pause size={28} />}
                 </button>
                 <button
-                  className="btn big stop"
-                  onClick={() => {
-                    setRinging(false);
-                    setNudge(false);
-                    setStopping(true);
-                  }}
+                  className={`tbtn stop${reached ? " hot" : ""}`}
+                  onClick={stopSession}
+                  title={reached ? "Finish" : "Stop"}
+                  aria-label={reached ? "Finish session" : "Stop timer"}
                 >
-                  {reached ? "Finish" : "Stop"}
+                  <Stop size={26} />
                 </button>
+                {/* set apart from the transport pair: it is destructive, not a playback control */}
+                <span className="transport-sep" aria-hidden />
                 <button
-                  className="btn ghost"
+                  className="icon-btn del"
                   disabled={pending}
-                  onClick={async () => {
-                    const ok = await ask({
-                      title: "Discard this session?",
-                      body: `${clock(elapsed)} on ${activeTask?.name ?? "this task"} won't be saved.`,
-                      confirm: "Discard",
-                      cancel: "Keep going",
-                    });
-                    if (ok) start(() => discardTimer());
-                  }}
+                  title="Discard session"
+                  aria-label="Discard session"
+                  onClick={discard}
                 >
-                  Discard
+                  <Trash size={18} />
                 </button>
               </div>
             </>
@@ -669,7 +698,7 @@ export default function Timer({
                 <button
                   type="button"
                   className="btn ghost"
-                  onClick={() => setStopping(false)}
+                  onClick={keepGoing}
                 >
                   Keep going
                 </button>

@@ -60,6 +60,11 @@ export const Play = (p: P) => (
     <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z" />
   </Svg>
 );
+export const Stop = (p: P) => (
+  <Svg {...p} fill>
+    <rect x="5" y="5" width="14" height="14" rx="2.5" />
+  </Svg>
+);
 export const Pause = (p: P) => (
   <Svg {...p} fill>
     <rect x="6" y="4" width="4.5" height="16" rx="1.2" />
