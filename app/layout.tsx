@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import "./globals.css";
+import Logo from "./Logo";
 
 export const metadata: Metadata = { title: "htimer", description: "Timer with progress tracking" };
 
@@ -9,11 +9,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <header className="top">
-          <strong>htimer</strong>
-          <nav>
-            <Link href="/">Timer</Link>
-            <Link href="/stats">Stats</Link>
-          </nav>
+          <Logo />
         </header>
         <main>{children}</main>
       </body>
