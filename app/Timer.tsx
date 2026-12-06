@@ -322,7 +322,6 @@ export default function Timer({
                     </span>
                   )}
                 </span>
-                {running && <span className="live" title="Running" />}
               </button>
             );
           })}
