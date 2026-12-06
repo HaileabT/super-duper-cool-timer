@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import Collapse from "../Collapse";
 import TaskPicker from "../TaskPicker";
 
@@ -13,8 +13,12 @@ const RANGES: [string, string][] = [["7", "7D"], ["30", "30D"], ["90", "90D"], [
 export default function StatsShell({ tasks, children }: { tasks: T[]; children: React.ReactNode }) {
   const router = useRouter();
   const path = usePathname();
-  const sp = useSearchParams();
+  const urlSp = useSearchParams();
   const [pending, start] = useTransition();
+  // the URL only updates once the server has answered; mirror it optimistically so the
+  // controls (chips, sliding thumb, dates) respond instantly instead of lagging then jumping
+  const [qs, setQs] = useOptimistic(urlSp.toString());
+  const sp = new URLSearchParams(qs);
 
   const selected = (sp.get("tasks") ?? "").split(",").filter(Boolean).map(Number);
   const custom = sp.has("from") || sp.has("to");
@@ -26,8 +30,11 @@ export default function StatsShell({ tasks, children }: { tasks: T[]; children: 
   const push = (mut: (p: URLSearchParams) => void) => {
     const p = new URLSearchParams(sp.toString());
     mut(p);
-    const qs = p.toString();
-    start(() => router.replace(qs ? `${path}?${qs}` : path, { scroll: false }));
+    const next = p.toString();
+    start(() => {
+      setQs(next);
+      router.replace(next ? `${path}?${next}` : path, { scroll: false });
+    });
   };
 
   const preset = (v: string) => {
@@ -55,7 +62,8 @@ export default function StatsShell({ tasks, children }: { tasks: T[]; children: 
 
   return (
     <div className="stats-layout">
-      <aside className={`rail fil${pending ? " busy" : ""}`}>
+      <div className={`lbar${pending ? " on" : ""}`} aria-hidden />
+      <aside className="rail fil">
         <div className="rail-head">
           <span>Filters</span>
           <button className={`btn ghost sm reset${dirty ? " show" : ""}`} onClick={reset} tabIndex={dirty ? 0 : -1}>Reset</button>
@@ -91,7 +99,7 @@ export default function StatsShell({ tasks, children }: { tasks: T[]; children: 
       </aside>
 
       <div className="stats-main">
-        <div className={`stats-body${pending ? " loading" : ""}`}>{children}</div>
+        <div className="stats-body" aria-busy={pending}>{children}</div>
       </div>
     </div>
   );

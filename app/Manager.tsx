@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Collapse from "./Collapse";
+import { useConfirm } from "./Confirm";
 import { archiveTask, createTask, deleteLog, fetchHistory, updateTask } from "./actions";
 import TaskPicker from "./TaskPicker";
 import { Close, Trash } from "./Icons";
@@ -38,11 +39,44 @@ function dayLabel(ms: number) {
 
 function Dialog({ title, sub, open, onClose, toolbar, children }: { title: string; sub?: string; open: boolean; onClose: () => void; toolbar?: React.ReactNode; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [smooth, setSmooth] = useState(false);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) d.showModal();
     if (!open && d.open) d.close();
+  }, [open]);
+
+  // The dialog is as tall as its content, which changes with filters. CSS can't transition
+  // height:auto, so the body's height is measured from its content and set explicitly; the
+  // CSS transition on it does the animating. The first fit after opening is not animated.
+  useEffect(() => {
+    const d = ref.current, body = bodyRef.current, inner = innerRef.current;
+    if (!open || !d || !body || !inner) return;
+    setSmooth(false);
+    const fit = () => {
+      const h = inner.offsetHeight;
+      if (!h) return;
+      const cs = getComputedStyle(body);
+      const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+      const dialogMax = Math.min(window.innerHeight * 0.86, 760);
+      const chrome = d.offsetHeight - body.offsetHeight; // header + toolbar + borders
+      body.style.height = `${Math.round(Math.min(h + pad, Math.max(120, dialogMax - chrome)))}px`;
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(inner);
+    window.addEventListener("resize", fit);
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => (raf2 = requestAnimationFrame(() => setSmooth(true))));
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", fit);
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
   }, [open]);
   return (
     <dialog ref={ref} onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
@@ -54,7 +88,9 @@ function Dialog({ title, sub, open, onClose, toolbar, children }: { title: strin
         <button className="icon-btn" onClick={onClose} aria-label="Close"><Close size={16} /></button>
       </header>
       {toolbar && <div className="dlg-toolbar">{toolbar}</div>}
-      <div className="dlg-body">{children}</div>
+      <div className={`dlg-body${smooth ? " smooth" : ""}`} ref={bodyRef}>
+        <div className="dlg-inner" ref={innerRef}>{children}</div>
+      </div>
     </dialog>
   );
 }
@@ -140,6 +176,7 @@ function TaskItem({
 const HISTORY_RANGES: [string, string][] = [["7", "7D"], ["30", "30D"], ["90", "90D"], ["all", "All"]];
 
 export default function Manager({ tasks, totals }: { tasks: Task[]; totals: Totals }) {
+  const [ask, confirmDialog] = useConfirm();
   const [dlg, setDlg] = useState<"tasks" | "history" | null>(null);
   const [editing, setEditing] = useState<number | "new" | null>(null);
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
@@ -148,6 +185,7 @@ export default function Manager({ tasks, totals }: { tasks: Task[]; totals: Tota
   const [hf, setHf] = useState<{ tasks: number[]; range: string; q: string }>({ tasks: [], range: "all", q: "" });
   const [hist, setHist] = useState<{ logs: Log[]; total: number; totalSec: number }>({ logs: [], total: 0, totalSec: 0 });
   const [histLoading, setHistLoading] = useState(false);
+  const [histLoaded, setHistLoaded] = useState(false); // avoids flashing "nothing logged" before the first fetch
   const reqId = useRef(0);
 
   const loadHistory = async (append: boolean) => {
@@ -156,6 +194,7 @@ export default function Manager({ tasks, totals }: { tasks: Task[]; totals: Tota
     try {
       const r = await fetchHistory({ ...hf, offset: append ? hist.logs.length : 0 });
       if (id !== reqId.current) return; // a newer request superseded this one
+      setHistLoaded(true);
       setHist((p) => ({ logs: append ? [...p.logs, ...r.logs] : r.logs, total: r.total, totalSec: r.totalSec }));
     } finally {
       if (id === reqId.current) setHistLoading(false);
@@ -250,6 +289,7 @@ export default function Manager({ tasks, totals }: { tasks: Task[]; totals: Tota
         onClose={close}
         toolbar={
           <div className="hbar">
+            <div className={`lbar${histLoading ? " on" : ""}`} aria-hidden />
             <TaskPicker tasks={tasks} selected={hf.tasks} onChange={(ids) => setHf((f) => ({ ...f, tasks: ids }))} />
             <div className="hbar-row">
               <div className="seg" style={{ "--n": HISTORY_RANGES.length, "--idx": Math.max(0, HISTORY_RANGES.findIndex(([v]) => v === hf.range)) } as React.CSSProperties}>
@@ -263,12 +303,12 @@ export default function Manager({ tasks, totals }: { tasks: Task[]; totals: Tota
           </div>
         }
       >
-        {hist.logs.length === 0 && !histLoading && (
+        {hist.logs.length === 0 && histLoaded && !histLoading && (
           <p className="empty">
             {hf.tasks.length || hf.q || hf.range !== "all" ? "No sessions match these filters." : "Nothing logged yet. Finish a session and it shows up here."}
           </p>
         )}
-        <div className={`hist${histLoading ? " loading" : ""}`}>
+        <div className="hist" aria-busy={histLoading}>
           {groups.map((g) => (
             <section key={g.label} className="day">
               <div className="day-head"><span>{g.label}</span><span>{dur(g.sec)}</span></div>
@@ -290,10 +330,10 @@ export default function Manager({ tasks, totals }: { tasks: Task[]; totals: Tota
                           {l.unit && <span className="tag solid">{num(l.progress)} {l.unit}</span>}
                         </div>
                         <form
-                          onSubmit={(e) => {
+                          onSubmit={async (e) => {
                             e.preventDefault();
-                            if (!confirm("Delete this session?")) return;
                             const fd = new FormData(e.currentTarget);
+                            if (!(await ask({ title: "Delete this session?", body: `${l.task_name} · ${dur(l.duration_sec)} will be removed from your history and stats.`, confirm: "Delete" }))) return;
                             exit(`l${l.id}`, async () => {
                               await deleteLog(fd);
                               setHist((p) => ({ logs: p.logs.filter((x) => x.id !== l.id), total: p.total - 1, totalSec: p.totalSec - l.duration_sec }));
@@ -317,6 +357,7 @@ export default function Manager({ tasks, totals }: { tasks: Task[]; totals: Tota
           </button>
         )}
       </Dialog>
+      {confirmDialog}
     </>
   );
 }

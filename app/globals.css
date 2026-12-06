@@ -43,7 +43,7 @@ main { flex: 1; min-height: 0; width: 100%; padding: 0 24px 24px; display: flex;
   box-shadow: var(--edge-light), var(--drop);
 }
 .tile { display: grid; padding: 14px; }
-.tile b { font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
+.tile b { font-family: var(--font-time), ui-monospace, monospace; font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
 .tile span { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -137,20 +137,62 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   box-shadow: inset 0 6px 16px rgba(0, 0, 0, .9), inset 0 -1px 0 rgba(255, 255, 255, .06);
 }
 .ring, .ring-center { position: absolute; inset: 0; z-index: 1; }
+/* Rim light: the arc glows onto the metal lip around the dial. Brightest at the arc's head,
+   fading back along the part already swept and a little way ahead of it. */
+@property --sweep { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.rim {
+  --rim: var(--accent);
+  position: absolute; inset: -16px; z-index: 1; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 0deg,
+    color-mix(in srgb, var(--rim) 22%, transparent) 0deg,
+    color-mix(in srgb, var(--rim) 70%, transparent) calc(var(--sweep) * .8),
+    var(--rim) var(--sweep),
+    transparent calc(var(--sweep) + 32deg));
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 17px), #000 calc(100% - 16px), rgba(0, 0, 0, .35) calc(100% - 8px), transparent calc(100% - 1px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 17px), #000 calc(100% - 16px), rgba(0, 0, 0, .35) calc(100% - 8px), transparent calc(100% - 1px));
+  opacity: 0; transition: opacity .6s var(--ease); /* no --sweep transition: it moves in whole-lamp steps */
+}
+.mode-running .rim, .mode-stopping .rim { opacity: .95; }
+.mode-stopping .rim { opacity: .6; }
+.reached .rim { --rim: #3fbf6f; }
+.paused .rim { opacity: .35; }
 .ring { width: 100%; height: 100%; }
-.ring-track { fill: none; stroke: #070809; stroke-width: 16; }
-.ring-arc { fill: none; stroke: var(--accent); stroke-width: 16; stroke-linecap: round; transition: stroke-dashoffset .3s linear, stroke .8s var(--ease), opacity .4s; filter: drop-shadow(0 0 8px var(--accent)); }
-.ring-arc.free { opacity: .6; }
+.ring-track { fill: none; stroke: #0b0c0e; stroke-width: 16; }
+.ring-arc, .ring-core { fill: none; stroke: var(--accent); stroke-width: 16; stroke-linecap: butt; transition: stroke-dashoffset .25s var(--ease), stroke .8s var(--ease), opacity .4s; }
+.ring-arc.free, .ring-core.free { opacity: .6; }
+.ring-gaps { fill: none; stroke: #0b0c0e; stroke-width: 17; }
+/* one blur only: filters on live SVG are the expensive part */
+.lamp { filter: drop-shadow(0 0 6px var(--accent)); }
+.ring-core { stroke-width: 4; stroke: color-mix(in srgb, var(--accent) 30%, #fff); }
 .reached .ring-arc { stroke: #3fbf6f; }
+.reached .ring-core { stroke: color-mix(in srgb, #3fbf6f 30%, #fff); }
+.reached .lamp { filter: drop-shadow(0 0 6px #3fbf6f); }
 .ring-center { display: grid; place-content: center; text-align: center; gap: 6px; }
-.fs-clock { font: 900 clamp(40px, 11vw, 84px)/1 ui-monospace, monospace; letter-spacing: -.03em; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 #000; }
-.fs-sub { transition: color .4s; color: var(--muted); font-size: 13px; font-weight: 600; }
+.fs-clock { font: 900 clamp(40px, 11vw, 84px)/1 var(--font-time), ui-monospace, monospace; letter-spacing: -.01em; font-variant-numeric: tabular-nums; text-transform: uppercase; }
+/* Textured lettering: chrome-horizon gradient + brushed grain + fine scanlines, clipped to the glyphs.
+   Shadows use filter (text-shadow would show through the transparent fill). */
+.fs-clock, .fs-sub {
+  color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, .34) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .16) 0 1px, transparent 1px 2px),
+    linear-gradient(180deg, #f6f8fa 0%, #b9c1ca 46%, #6a727c 50%, #cfd5db 100%);
+}
+.fs-clock { filter: drop-shadow(0 2px 0 #000); transition: filter .6s; }
+.fs-sub {
+  font: 700 12px/1.4 var(--font-time), ui-monospace, monospace; letter-spacing: .16em; text-transform: uppercase;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, .3) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .12) 0 1px, transparent 1px 2px),
+    linear-gradient(180deg, #aab2bb 0%, #7d858f 50%, #5d646d 52%, #8b939c 100%);
+  filter: drop-shadow(0 1px 0 #000);
+}
 .banner { margin-bottom: 2px; display: flex; gap: 14px; align-items: center; background: var(--sheen), #e3b341; color: #1a1300; padding: 8px 10px 8px 22px; border-radius: 999px; font-size: 15px; letter-spacing: .12em; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 8px 24px -10px #e3b341; }
 .banner button { background: #1a1300; color: #e3b341; border: 0; border-radius: 999px; padding: 8px 16px; font-weight: 800; }
 .banner button.quiet { background: transparent; color: #1a1300; box-shadow: inset 0 0 0 1px rgba(26, 19, 0, .35); }
 .banner strong { font-weight: 800; }
 .paused .fs-clock { animation: pause-blink 1.6s ease-in-out infinite; }
-.paused .ring-arc { opacity: .45; transition: opacity .4s; }
+.paused .ring-arc, .paused .ring-core { opacity: .45; transition: opacity .4s; }
 .paused .live { animation: none; background: #8a929c; }
 @keyframes pause-blink { 50% { opacity: .45; } }
 .fs-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; }
@@ -158,7 +200,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .stepper { display: grid; gap: 10px; justify-items: center; }
 .stepper-row { display: flex; gap: 12px; align-items: center; }
 .stepper-row .chip { width: 52px; height: 52px; padding: 0; font-size: 24px; }
-.stepper-row input { width: 150px; text-align: center; font: 900 42px/1.2 ui-monospace, monospace; }
+.stepper-row input { width: 150px; text-align: center; font: 900 42px/1.2 var(--font-time), ui-monospace, monospace; }
 .note { width: 100%; text-align: center; }
 
 /* ───────── dock + dialogs ───────── */
@@ -176,13 +218,20 @@ dialog {
 }
 dialog[open] { display: flex; flex-direction: column; opacity: 1; transform: none; }
 @starting-style { dialog[open] { opacity: 0; transform: translateY(22px) scale(.96); } }
+dialog.confirm { width: min(400px, calc(100vw - 24px)); }
+.confirm-body { padding: 22px 22px 18px; display: grid; gap: 10px; }
+.confirm-body h2 { font-size: 15px; letter-spacing: .1em; color: var(--fg); }
+.confirm-body p { margin: 0; color: var(--muted); font-size: 14px; }
+.confirm-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px; }
 dialog::backdrop { background: rgba(6, 7, 8, 0); backdrop-filter: blur(0); transition: background-color .35s, backdrop-filter .35s, overlay .35s allow-discrete, display .35s allow-discrete; }
 dialog[open]::backdrop { background: rgba(6, 7, 8, .72); backdrop-filter: blur(5px); }
 @starting-style { dialog[open]::backdrop { background: rgba(6, 7, 8, 0); backdrop-filter: blur(0); } }
 .dlg-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; background: var(--plate); border-bottom: 1px solid #07080a; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1); }
 .dlg-head h2 { font-size: 15px; color: var(--fg); letter-spacing: .14em; }
 .dlg-sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
-.dlg-body { padding: 16px 18px 20px; overflow: auto; display: grid; gap: 14px; align-content: start; }
+.dlg-body { padding: 16px 18px 20px; overflow: auto; flex: none; }
+.dlg-body.smooth { transition: height .45s var(--ease); }
+.dlg-inner { display: grid; gap: 14px; align-content: start; }
 .empty { color: var(--muted); text-align: center; padding: 24px 0; margin: 0; }
 .sect { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .14em; margin-top: 6px; }
 
@@ -225,7 +274,7 @@ dialog[open]::backdrop { background: rgba(6, 7, 8, .72); backdrop-filter: blur(5
 .hrow { padding-block: 10px; }
 .hsub { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hnum { display: grid; justify-items: end; gap: 4px; }
-.hnum b { font: 800 16px ui-monospace, monospace; }
+.hnum b { font: 800 16px var(--font-time), ui-monospace, monospace; }
 .hrow form { padding-right: 6px; }
 
 /* ───────── stats ───────── */
@@ -277,10 +326,14 @@ main > *:not(dialog):not(.fs):nth-child(6) { animation-delay: .3s; }
   background: #14161a; border: 1px solid #07080a; border-radius: 12px; box-shadow: var(--groove);
   transition: transform .25s var(--ease), box-shadow .3s var(--ease);
 }
-.rt::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--accent) 18%, #23262b); opacity: 0; transition: opacity .3s var(--ease); }
-.rt:hover { transform: translateX(3px); }
-.rt.on { transform: translateX(4px); box-shadow: var(--edge-light), 0 0 0 2px var(--accent), 0 8px 22px -12px var(--accent); }
+.rt::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--brush), linear-gradient(180deg, rgba(255, 255, 255, .11), rgba(255, 255, 255, .02) 55%, rgba(0, 0, 0, .12)), color-mix(in srgb, var(--accent) 7%, #2a2e34); opacity: 0; transition: opacity .3s var(--ease); }
+.rt .tbar { opacity: .5; transition: opacity .3s var(--ease), box-shadow .3s var(--ease); box-shadow: none; }
+.rt:hover { transform: translateX(2px); }
+.rt:hover .tbar { opacity: .8; }
+.rt.on { border-color: #07080a; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(255, 255, 255, .06), 0 6px 14px -8px #000; }
 .rt.on::before { opacity: 1; }
+.rt.on .tbar { opacity: 1; box-shadow: 0 0 12px -1px var(--accent); }
+.rt.on .rt-name { text-shadow: 0 1px 0 rgba(0, 0, 0, .6); }
 .rt-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .rt-name { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rt-sub { color: var(--muted); font-size: 12px; }
@@ -295,10 +348,10 @@ main > *:not(dialog):not(.fs):nth-child(6) { animation-delay: .3s; }
 .stage-task { display: flex; align-items: center; gap: 10px; font-size: clamp(18px, 3vh, 26px); font-weight: 800; animation: swap-in .4s var(--ease) both !important; }
 .stage .ring-wrap { width: min(54vh, 46vw, 480px); margin: 18px; }
 .stage .fs-clock { font-size: clamp(44px, 9.5vh, 100px); }
-.ring-arc.ghost { opacity: .22; transition: stroke-dashoffset .6s var(--ease), stroke .6s; }
+.ring-arc.ghost, .ring-core.ghost { opacity: .22; transition: stroke-dashoffset .6s var(--ease), stroke .6s; }
 .strip { display: flex; gap: clamp(20px, 5vw, 56px); }
 .strip div { display: grid; justify-items: center; }
-.strip b { font: 800 20px ui-monospace, monospace; }
+.strip b { font: 800 20px var(--font-time), ui-monospace, monospace; }
 .strip span { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .12em; }
 
 @media (max-width: 820px) {
@@ -324,7 +377,6 @@ main > *:not(dialog):not(.fs):nth-child(6) { animation-delay: .3s; }
 .dates input { color-scheme: dark; }
 
 .stats-body { display: grid; gap: 16px; transition: opacity .3s var(--ease), filter .3s var(--ease); }
-.stats-body.loading { opacity: .45; filter: blur(2px); pointer-events: none; }
 .rangeline { color: var(--muted); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin-top: -4px; }
 .tile small { font-size: 14px; color: var(--muted); font-weight: 600; }
 .tile em { font-style: normal; font-weight: 700; text-transform: none; letter-spacing: 0; }
@@ -362,16 +414,25 @@ main > *:not(dialog):not(.fs):nth-child(6) { animation-delay: .3s; }
 
 /* sidebar "+" : accent-filled metal button in the rail's top-right corner */
 .icon-btn.add {
-  width: 34px; height: 34px; font-size: 22px; font-weight: 800; line-height: 1; color: #0d0e10;
-  background: var(--sheen), var(--accent); border-color: rgba(0, 0, 0, .55);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -2px 0 rgba(0, 0, 0, .28), 0 6px 16px -8px var(--accent);
+  position: relative; isolation: isolate; width: 34px; height: 34px; font-size: 22px; font-weight: 800; line-height: 1; color: #0d0e10;
+  background: var(--accent); border-color: rgba(0, 0, 0, .55);
+  box-shadow: 0 6px 16px -8px var(--accent);
   transition: transform .3s var(--ease), filter .2s, background-color .45s;
 }
+/* the shading lives on its own layer and turns the opposite way, so the box rotates but the light stays put */
+.icon-btn.add::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: var(--sheen);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -2px 0 rgba(0, 0, 0, .28);
+  transition: transform .3s var(--ease);
+}
 .icon-btn.add:hover { transform: rotate(90deg) scale(1.08); filter: brightness(1.12); }
+.icon-btn.add:hover::before { transform: rotate(-90deg); }
 .icon-btn.add:active { transform: rotate(90deg) scale(.95); }
+.icon-btn.add:active::before { transform: rotate(-90deg); }
 
 /* ───────── task picker (compact multi-select) ───────── */
-.tpick { flex: 1 1 320px; max-width: 520px; min-width: 0; display: grid; gap: 8px; }
+.tpick { flex: 1 1 320px; max-width: 520px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .tpick-btn { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 14px; border-radius: 12px; text-align: left; background: #0e1012; border: 1px solid #07080a; box-shadow: var(--groove); font-weight: 600; transition: box-shadow .2s, border-color .2s; }
 .tpick-btn:hover, .tpick-btn.open { border-color: var(--steel); }
 .tpick-dots { display: inline-flex; flex: none; }
@@ -380,9 +441,10 @@ main > *:not(dialog):not(.fs):nth-child(6) { animation-delay: .3s; }
 .tpick-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .caret { color: var(--muted); transition: transform .3s var(--ease); }
 .tpick-btn.open .caret { transform: rotate(180deg); }
-.tpick-panel { display: grid; gap: 8px; padding: 10px; border-radius: 12px; background: #121417; box-shadow: var(--groove); border: 1px solid #07080a; }
-.tpick-tools { display: flex; gap: 6px; align-items: center; }
-.tpick-tools input { flex: 1; min-width: 0; }
+.tpick-panel { display: grid; min-width: 0; overflow: hidden; gap: 8px; padding: 10px; border-radius: 12px; background: #121417; box-shadow: var(--groove); border: 1px solid #07080a; }
+.tpick-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.tpick-tools .btn { flex: none; }
+.tpick-tools input { flex: 1 1 120px; min-width: 0; }
 .tpick-list { max-height: 220px; overflow: auto; display: grid; gap: 2px; align-content: start; }
 .topt { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 9px; cursor: pointer; transition: background-color .2s; }
 .topt:hover { background: rgba(255, 255, 255, .05); }
@@ -395,12 +457,11 @@ main > *:not(dialog):not(.fs):nth-child(6) { animation-delay: .3s; }
 
 /* history toolbar + states */
 .dlg-toolbar { padding: 12px 18px; border-bottom: 1px solid #07080a; background: rgba(0, 0, 0, .16); }
-.hbar { display: grid; gap: 10px; }
+.hbar { position: relative; display: grid; gap: 10px; }
 .hbar .tpick { max-width: none; flex: none; }
 .hbar-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .hsearch { flex: 1 1 180px; min-width: 0; }
 .hist { display: grid; gap: 14px; transition: opacity .25s var(--ease), filter .25s var(--ease); }
-.hist.loading { opacity: .5; filter: blur(1.5px); }
 
 /* ───────── stats sheet over the main page ───────── */
 a.btn { display: inline-flex; align-items: center; justify-content: center; text-align: center; }
@@ -412,13 +473,18 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 /* stats workspace: same two-column shell as the home page */
 .brand { display: flex; align-items: baseline; gap: 10px; }
 .crumb { color: var(--muted); font-weight: 700; font-size: 14px; letter-spacing: .08em; }
-.stats-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 24px; padding: 0 24px 24px; }
+.stats-layout { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 24px; padding: 0 24px 24px; }
 .stats-layout > .rail { animation: swap-in .5s var(--ease) both; }
 .stats-main { min-height: 0; overflow: auto; padding: 2px 8px 24px 2px; animation: swap-in .55s var(--ease) .06s both; }
 .fil { transition: opacity .3s; }
-.fil.busy { opacity: .85; }
-.fil-body { flex: 1; min-height: 0; overflow: auto; padding: 4px 16px 18px; display: grid; gap: 22px; align-content: start; }
-.fgroup { display: grid; gap: 10px; }
+/* loading: results swap in place with no dimming/blur. A hairline sweep appears only if the
+   wait outlasts .3s (transition delay), so quick filter changes show nothing at all. */
+.lbar { position: absolute; left: 0; right: 0; top: 0; height: 2px; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .2s; z-index: 5; }
+.lbar.on { opacity: 1; transition: opacity .25s .3s; }
+.lbar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 35%; background: linear-gradient(90deg, transparent, var(--steel), transparent); animation: lbar 1s linear infinite; }
+@keyframes lbar { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.fil-body { flex: 1; min-height: 0; overflow: auto; overflow-x: hidden; grid-template-columns: minmax(0, 1fr); padding: 4px 16px 18px; display: grid; gap: 22px; align-content: start; }
+.fgroup { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
 .fl { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .16em; }
 .fil .tpick { max-width: none; flex: none; }
 .reset { opacity: 0; pointer-events: none; transition: opacity .3s, color .2s, background-color .2s; }
@@ -483,11 +549,11 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .home.mode-stopping .stage .ring-wrap { width: min(30vh, 34vw, 260px); margin: 12px; }
 .home.mode-stopping .stage .fs-clock { font-size: clamp(30px, 6vh, 56px); }
 .controls { display: grid; gap: clamp(14px, 3vh, 28px); justify-items: center; }
-.ring-arc { transition: stroke-dashoffset .3s linear, stroke .8s var(--ease), opacity .6s; }
-.ring-arc.ghost { transition: stroke-dashoffset .6s var(--ease), stroke .6s, opacity .6s; }
+.ring-arc, .ring-core { transition: stroke-dashoffset .25s var(--ease), stroke .8s var(--ease), opacity .6s; }
+.ring-arc.ghost, .ring-core.ghost { transition: stroke-dashoffset .6s var(--ease), stroke .6s, opacity .6s; }
 
 /* goal reached: the dial itself turns green and pulses (no full-screen takeover) */
-.reached .fs-clock { text-shadow: 0 0 18px rgba(63, 191, 111, .45), 0 2px 0 #000; transition: text-shadow .6s; }
+.reached .fs-clock { filter: drop-shadow(0 0 14px rgba(63, 191, 111, .5)) drop-shadow(0 2px 0 #000); }
 .home.ringing .ring-wrap::before { animation: dial-pulse 1s ease-in-out infinite; }
 @keyframes dial-pulse { 50% { box-shadow: 0 18px 40px -12px #000, 0 0 0 8px rgba(227, 179, 65, .35), 0 0 36px 6px rgba(227, 179, 65, .4), inset 0 0 0 1px rgba(255, 255, 255, .2), inset 0 0 0 2px rgba(0, 0, 0, .5); } }
 
