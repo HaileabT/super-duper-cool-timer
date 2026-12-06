@@ -7,7 +7,7 @@ Single-page Next.js app, SQLite storage, no accounts, no external services. Ever
 ## Quick start
 
 ```bash
-./install.sh
+./start.sh
 ```
 
 The script detects your desktop, installs dependencies, builds if needed, finds a free port (starting at 3000), starts the app and opens it in your default browser. Options:
@@ -79,7 +79,7 @@ lib/
   queries.ts          stats and history queries
 scripts/seed-demo.ts  demo data generator
 public/sfx/           sound effects
-install.sh            installer / launcher
+start.sh              launcher (installs, builds, starts, opens browser)
 ```
 
 ## Look and feel

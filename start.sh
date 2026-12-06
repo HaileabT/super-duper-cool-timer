@@ -2,11 +2,11 @@
 # htimer launcher: installs what is missing, finds a free port, starts the app and opens it
 # in your default browser as soon as the server answers.
 #
-#   ./install.sh              install deps + build if needed, start, open browser
-#   ./install.sh --dev        run the dev server instead of the production build
-#   ./install.sh --no-open    don't open a browser
-#   ./install.sh --port 4000  start looking for a free port at 4000 (default 3000)
-#   ./install.sh --link       also add an app-menu launcher (Linux) / ~/bin/htimer command
+#   ./start.sh              install deps + build if needed, start, open browser
+#   ./start.sh --dev        run the dev server instead of the production build
+#   ./start.sh --no-open    don't open a browser
+#   ./start.sh --port 4000  start looking for a free port at 4000 (default 3000)
+#   ./start.sh --link       also add an app-menu launcher (Linux) / ~/bin/htimer command
 set -euo pipefail
 
 cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
@@ -98,7 +98,7 @@ URL="http://localhost:$PORT"
 # ── optional launcher ──────────────────────────────────────────────────────
 if [ "$LINK" = 1 ]; then
   mkdir -p "$HOME/bin"
-  printf '#!/usr/bin/env bash\nexec "%s/install.sh" "$@"\n' "$ROOT" > "$HOME/bin/htimer"
+  printf '#!/usr/bin/env bash\nexec "%s/start.sh" "$@"\n' "$ROOT" > "$HOME/bin/htimer"
   chmod +x "$HOME/bin/htimer"
   say "Command installed: ~/bin/htimer (make sure ~/bin is on your PATH)"
   if [ "$(uname -s)" = Linux ] && [ -n "${XDG_DATA_HOME:-$HOME/.local/share}" ]; then
@@ -109,7 +109,7 @@ if [ "$LINK" = 1 ]; then
 Type=Application
 Name=htimer
 Comment=Timer with progress tracking
-Exec=$ROOT/install.sh
+Exec=$ROOT/start.sh
 Path=$ROOT
 Terminal=true
 Categories=Utility;
