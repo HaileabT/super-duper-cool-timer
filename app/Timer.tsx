@@ -305,11 +305,11 @@ export default function Timer({
 
   return (
     <div
-      className={`home mode-${mode}${reached ? " reached" : ""}${ringing ? " ringing" : ""}${paused && !stopping ? " paused" : ""}`}
+      className={`home mode-${mode}${reached ? " reached" : ""}${ringing ? " ringing" : ""}${paused && !stopping ? " paused" : ""}${fs ? " fs-on" : ""}`}
       style={accent(sel?.color ?? "#9aa7b5")}
       inert={!!covered}
     >
-      <aside className="rail">
+      <aside className="rail" inert={fs}>
         <div className="rail-head">
           <span>Tasks</span>
           <button
