@@ -1,6 +1,6 @@
 // Event sounds: Pixabay microinteraction files in public/sfx, see public/sfx/NOTICE.txt.
 const FILES = {
-  start: "/sfx/pluck.mp3", // timer started
+  start: "/sfx/pluck-short.mp3", // timer started (pluck.mp3 cut to its dry part: the tail was mostly reverb)
   goal: "/sfx/upbeat.mp3", // session goal reached (repeats until silenced)
   saved: "/sfx/short_ambience.mp3", // session saved
   paused: "/sfx/pluck.mp3", // reminder: the timer has been paused for a while
